@@ -668,6 +668,22 @@ def timeline_box(a, arts, rel):
             f'<ol class="timeline">{lis}</ol><a class="more" href="{rel}topic/{key}.html">このテーマの記事をすべて見る ›</a></section>')
 
 
+def followup_box(a, arts, rel):
+    """「これからの注目点」の下に出す「その後の続報」（同じテーマで後から出たニュース記事。新しい順に3本まで）。"""
+    key, _ = thread_count(a, arts)
+    if not key or a["category"] == "basics":
+        return ""
+    later = sorted([x for x in arts if x["category"] != "basics" and key in topics_of(x)
+                    and x["slug"] != a["slug"] and (x["date"], x.get("rank", 0)) > (a["date"], a.get("rank", 0))],
+                   key=lambda x: (x["date"], x.get("rank", 0)), reverse=True)
+    if not later:
+        return ""
+    lis = "".join(f'<li><time datetime="{x["date"]}">{md_date(x["date"])}</time><a href="{rel}articles/{x["slug"]}.html">{e(x["title"])}</a></li>'
+                  for x in later[:3])
+    more = f'<a class="more" href="{rel}topic/{key}.html">#{e(TOPICS[key][0])} の記事をすべて見る ›</a>' if len(later) > 3 else ""
+    return f'<aside class="watch-next"><b>その後の続報（結果はこちら）</b><ol>{lis}</ol>{more}</aside>'
+
+
 def article_schedule(a):
     """記事ページ用：この記事に関係するこれからの予定（schedule.json の article が一致するもの）。"""
     f = SRC / "schedule.json"
@@ -796,6 +812,10 @@ def render_qa(body):
 def build_article(a, all_arts, by_slug, backlinks):
     rel = "../"
     body = re.sub(r"(<h2>これからの注目点</h2>\s*)<ul>", r'\1<ul class="watch">', a["body"], count=1)
+    fu = followup_box(a, all_arts, "../")
+    if fu and '<ul class="watch">' in body:
+        i = body.find("</ul>", body.find('<ul class="watch">'))
+        body = body[:i + 5] + fu + body[i + 5:]
     body = re.sub(r'<div class="life"><b>(.*?)</b>', lambda m: f'<div class="life"><b>{life_icon(m.group(1))}{m.group(1)}</b>', body)
     body, heads = add_heading_ids(render_qa(render_flow(render_bars(body))))
     body, linked = link_terms(body, all_arts, a["slug"])
